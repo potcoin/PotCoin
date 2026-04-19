@@ -1,0 +1,64 @@
+description "PotCoin Core Daemon"
+
+start on runlevel [2345]
+stop on starting rc RUNLEVEL=[016]
+
+env POTCOIND_BIN="/usr/local/bin/PotCoind"
+env POTCOIND_USER="potcoin"
+env POTCOIND_GROUP="potcoin"
+env POTCOIND_PIDDIR="/var/run/PotCoind"
+# upstart can't handle variables constructed with other variables
+env POTCOIND_PIDFILE="/var/run/PotCoind/PotCoind.pid"
+env POTCOIND_CONFIGFILE="/etc/PotCoin/PotCoin.conf"
+env POTCOIND_DATADIR="/var/lib/PotCoind"
+
+expect fork
+
+respawn
+respawn limit 5 120
+kill timeout 60
+
+pre-start script
+    # this will catch non-existent config files
+    # PotCoind will check and exit with this very warning, but it can do so
+    # long after forking, leaving upstart to think everything started fine.
+    # since this is a commonly encountered case on install, just check and
+    # warn here.
+    if ! grep -qs '^rpcpassword=' "$POTCOIND_CONFIGFILE" ; then
+        echo "ERROR: You must set a secure rpcpassword to run PotCoind."
+        echo "The setting must appear in $POTCOIND_CONFIGFILE"
+        echo
+        echo "This password is security critical to securing wallets "
+        echo "and must not be the same as the rpcuser setting."
+        echo "You can generate a suitable random password using the following "
+        echo "command from the shell:"
+        echo
+        echo "bash -c 'tr -dc a-zA-Z0-9 < /dev/urandom | head -c32 && echo'"
+        echo
+        echo "It is recommended that you also set alertnotify so you are "
+        echo "notified of problems:"
+        echo
+        echo "ie: alertnotify=echo %%s | mail -s \"PotCoin Alert\"" \
+            "admin@foo.com"
+        echo
+        exit 1
+    fi
+
+    mkdir -p "$POTCOIND_PIDDIR"
+    chmod 0755 "$POTCOIND_PIDDIR"
+    chown $POTCOIND_USER:$POTCOIND_GROUP "$POTCOIND_PIDDIR"
+    chown $POTCOIND_USER:$POTCOIND_GROUP "$POTCOIND_CONFIGFILE"
+    chmod 0660 "$POTCOIND_CONFIGFILE"
+end script
+
+exec start-stop-daemon \
+    --start \
+    --pidfile "$POTCOIND_PIDFILE" \
+    --chuid $POTCOIND_USER:$POTCOIND_GROUP \
+    --exec "$POTCOIND_BIN" \
+    -- \
+    -pid="$POTCOIND_PIDFILE" \
+    -conf="$POTCOIND_CONFIGFILE" \
+    -datadir="$POTCOIND_DATADIR" \
+    -disablewallet \
+    -daemon
