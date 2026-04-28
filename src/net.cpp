@@ -1165,7 +1165,10 @@ void MapPort()
 // The first name is used as information source for addrman.
 // The second name should resolve to a list of seed addresses.
 static const char *strDNSSeed[][2] = {
-  {"potcoin", "seeds.potcoin.com"},
+  {"potcoin",          "seeds.potcoin.com"},   // round-robin (multi-A)
+  {"potcoin-seed",     "seed.potcoin.com"},    // alias
+  {"potcoin-seed2",    "seed2.potcoin.com"},   // dedicated backup seed
+  {"potcoin-dnsseed",  "dnsseed.potcoin.com"}, // BTC-convention alias
 };
 
 void ThreadDNSAddressSeed(void* parg)

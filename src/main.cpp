@@ -3594,8 +3594,17 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
             }
         }
 
-        // Ask the first connected node for block updates
+        // Ask the first connected node for block updates.
+        // Reset counter every 60s + clear PushGetBlocks dedup cache so a
+        // wallet stuck on a stale peer-starting-height re-requests blocks
+        // instead of sitting forever at the same pindexBest.
         static int nAskedForBlocks = 0;
+        static int64_t nLastAskedForBlocks = 0;
+        int64_t nNow = GetTime();
+        if (nNow - nLastAskedForBlocks > 60) {
+            nAskedForBlocks = 0;
+            nLastAskedForBlocks = nNow;
+        }
         if (!pfrom->fClient && !pfrom->fOneShot &&
             (pfrom->nStartingHeight > (nBestHeight - 144)) &&
             (pfrom->nVersion < NOBLKS_VERSION_START ||
@@ -3603,6 +3612,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
              (nAskedForBlocks < 1 || vNodes.size() <= 1))
         {
             nAskedForBlocks++;
+            pfrom->pindexLastGetBlocksBegin = NULL;  // bypass dedup
             pfrom->PushGetBlocks(pindexBest, uint256(0));
         }
 
